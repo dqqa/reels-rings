@@ -21,6 +21,8 @@
 
 #define GLOBAL_G 500.0f
 
+#define EPS 1e-4
+
 #define ARR_LEN(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 typedef struct {
@@ -56,13 +58,18 @@ void game_update(GameState *state, float dt)
         
         if (Vector2Length(ball->pos) > r->radius - RING_WIDTH) {
             Vector2 new_speed = Vector2Add(
-                Vector2Reflect(ball->speed, Vector2Normalize(Vector2Scale(ball->pos, -1.0f))),
-                Vector2Scale(Vector2Normalize(Vector2Scale(Vector2Rotate(ball->speed, -90.0f * state->mult), r->radius * (RING_SPEED + RING_SPEED_MULT * i))), 0.5f)
+                Vector2Reflect(
+                    ball->speed,
+                    Vector2Normalize(Vector2Scale(ball->pos, -1.0f))
+                ),
+                Vector2Scale(Vector2Normalize(Vector2Scale(
+                    Vector2Rotate(ball->speed, -90.0f * state->mult),r->radius * (RING_SPEED + RING_SPEED_MULT * i))), 0.5f
+                )
             );
 
             Vector2 pos_fixed = Vector2Add(
                 Vector2Scale(Vector2Normalize(ball->pos), r->radius - RING_WIDTH),
-                Vector2Scale(Vector2Normalize(ball->pos), -1 * 1e-4)
+                Vector2Scale(Vector2Normalize(ball->pos), -1 * EPS)
             );
 
             float angle = -Vector2Angle(
