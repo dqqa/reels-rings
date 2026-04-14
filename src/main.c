@@ -11,7 +11,7 @@
 #define WIN_TITLE  "Rings"
 #define TARGET_FPS 60
 
-#define RING_COUNT     35
+#define RING_COUNT     40
 #define RING_WIDTH     3
 #define RING_GAP       3
 #define RING_GAP_ANGLE 30.0f
@@ -20,8 +20,8 @@
 #define RING_SPEED      10.0f
 #define RING_SPEED_MULT 1.02f
 
-#define BALL_RADIUS 5
-#define BALL_MAX_COUNT 10
+#define BALL_RADIUS    5
+#define BALL_MAX_COUNT 6
 
 #define GLOBAL_G 500.0f
 
@@ -66,7 +66,7 @@ void ball_update(Ball *ball, float dt)
 }
 
 void ball_create(Ball *ball) {
-    static Color colors[] = {
+    Color colors[] = {
         YELLOW,  GOLD,   ORANGE, PINK,
         RED,     MAROON, GREEN,  LIME,
         SKYBLUE, BLUE,   VIOLET, BEIGE
@@ -209,7 +209,7 @@ int main(void)
     GameState state = {
         .rings = rings,
         .ring_count = ARR_LEN(rings),
-        .balls = &balls,
+        .balls = balls,
         .ball_count = 1,
         .ball_max_count = ARR_LEN(balls)
     };
@@ -223,7 +223,7 @@ int main(void)
             game_restart(&state);
 
         float dt = GetFrameTime();
-        ClearBackground((Color){0x10, 0x10, 0x10});
+        ClearBackground((Color){0x10, 0x10, 0x10, 0xff});
         game_update(&state, dt);
         game_render(&state);
 
