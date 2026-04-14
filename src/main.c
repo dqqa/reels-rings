@@ -1,5 +1,8 @@
 #include <stdio.h>
 
+#include <stdlib.h>
+#include <time.h>
+
 #include "raylib.h"
 #include "raymath.h"
 
@@ -8,16 +11,17 @@
 #define WIN_TITLE  "Rings"
 #define TARGET_FPS 60
 
-#define RING_COUNT     15
+#define RING_COUNT     30
 #define RING_WIDTH     3
 #define RING_GAP       3
-#define RING_GAP_ANGLE 60.0f
+#define RING_GAP_ANGLE 120.0f
 #define RING_INIT_RAD  50
 
 #define RING_SPEED      10.0f
 #define RING_SPEED_MULT 1.02f
 
 #define BALL_RADIUS 5
+#define BALL_MAX_COUNT 10
 
 #define GLOBAL_G 500.0f
 
@@ -31,6 +35,7 @@ typedef struct {
     float gap_angle;
     float rotation;
     bool alive;
+    Color color;
 } Ring;
 
 typedef struct {
@@ -43,6 +48,7 @@ typedef struct {
     size_t ring_count;
     Ball *ball;
     int mult;
+    bool end;
 } GameState;
 
 void game_update(GameState *state, float dt)
@@ -82,6 +88,8 @@ void game_update(GameState *state, float dt)
                 // printf("angle = %f\n", angle);
                 r->alive = false;
                 state->mult *= -1;
+                if (i == state->ring_count - 1)
+                    state->end = true;
             } else {
                 ball->speed = new_speed;
                 ball->pos = pos_fixed;
@@ -111,12 +119,31 @@ void game_render(const GameState *state)
                 r->rotation,
                 r->rotation + 360.0 - RING_GAP_ANGLE,
                 100, 
-                RED
+                r->color
             );
         }
     }
 
     DrawCircleV(Vector2Add(state->ball->pos, screen_center), BALL_RADIUS, GREEN);
+}
+
+void generate_rings(Ring *rings, size_t ring_count);
+
+float rand_flt(void)
+{
+    return (float)rand() / RAND_MAX;
+}
+
+void game_restart(GameState *state)
+{
+    generate_rings(state->rings, state->ring_count);
+    state->end = false;
+    state->mult = 1;
+    state->ball->pos = (Vector2){0.0f, 0.0f};
+    state->ball->speed = (Vector2){
+        (rand_flt() * 2.0f - 1.0f) * 100.0f,
+        (rand_flt() * 2.0f - 1.0f) * 100.0f
+    };
 }
 
 void generate_rings(Ring *rings, size_t ring_count)
@@ -128,36 +155,42 @@ void generate_rings(Ring *rings, size_t ring_count)
         r->gap_angle = RING_GAP_ANGLE;
         r->rotation = 0.0f;
         r->alive = true;
+        r->color = ColorFromHSV((float)i / ring_count * 360.0f, 1.0f, 1.0f);
     }
 }
 
 int main(void)
 {
+    srand(time(NULL));
+
     InitWindow(WIN_WIDTH, WIN_HEIGHT, WIN_TITLE);
     SetTargetFPS(TARGET_FPS);
     SetConfigFlags(FLAG_MSAA_4X_HINT);
 
     Ring rings[RING_COUNT];
-    generate_rings(rings, ARR_LEN(rings));
-    Ball ball = {
-        .pos = (Vector2){0.0f, 0.0f},
-        .speed = (Vector2){0.0f, 0.0f}
-    };
+    Ball ball = { 0 };
 
     GameState state = {
         .rings = rings,
         .ring_count = ARR_LEN(rings),
-        .ball = &ball,
-        .mult = 1
+        .ball = &ball
     };
+
+    game_restart(&state);
 
     while (!WindowShouldClose()) {
         BeginDrawing();
+
+        if (IsKeyPressed(KEY_SPACE))
+            game_restart(&state);
 
         float dt = GetFrameTime();
         ClearBackground((Color){0x10, 0x10, 0x10});
         game_update(&state, dt);
         game_render(&state);
+
+        if (state.end)
+            game_restart(&state);
 
         EndDrawing();
     }
