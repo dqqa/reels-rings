@@ -1,5 +1,6 @@
 #include <stdio.h>
 
+#include <string.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -22,6 +23,7 @@
 
 #define BALL_RADIUS    5
 #define BALL_MAX_COUNT 6
+#define BALL_TRACE_PTS 10
 
 #define GLOBAL_G 500.0f
 
@@ -42,6 +44,7 @@ typedef struct {
     Vector2 speed;
     Vector2 pos;
     Color color;
+    Vector2 trace[BALL_TRACE_PTS];
 } Ball;
 
 typedef struct {
@@ -78,16 +81,26 @@ void ball_create(Ball *ball) {
         (rand_flt() * 2.0f - 1.0f) * 100.0f
     };
     ball->color = colors[rand() % ARR_LEN(colors)];
+
+    for (size_t i = 0; i < BALL_TRACE_PTS; ++i) {
+        ball->trace[i] = ball->pos;
+    }
 }
 
 bool ball_collide(const Ball *ball, const Ring *ring) {
     return Vector2Length(ball->pos) > ring->radius - RING_WIDTH;
 }
 
+void ball_update_trace(Ball *ball, const Vector2 *new_pos) {
+    memmove(&ball->trace[1], &ball->trace[0], sizeof(ball->trace[0]) * (ARR_LEN(ball->trace) - 1));
+    ball->trace[0] = *new_pos;
+}
+
 void game_update(GameState *state, float dt)
 {
     for (size_t j = 0; j < state->ball_count; ++j) {
         ball_update(&state->balls[j], dt);
+        ball_update_trace(&state->balls[j], &state->balls[j].pos);
     }
 
     for (size_t i = 0; i < state->ring_count; ++i) {
@@ -141,6 +154,14 @@ void game_update(GameState *state, float dt)
     }
 }
 
+void trace_render(const Vector2 *trace, size_t trace_size, float trace_width, Color c, const Vector2 *offset)
+{
+    for (size_t i = 0; i < trace_size - 1; ++i) {
+        Vector2 start = Vector2Add(trace[i], *offset), end = Vector2Add(trace[i + 1], *offset);
+        DrawLineEx(start, end, trace_width, ColorAlpha(c, 1.0f - (float)i / trace_width));
+    }
+}
+
 void game_render(const GameState *state)
 {
     Vector2 screen_center = Vector2Scale(
@@ -167,6 +188,7 @@ void game_render(const GameState *state)
     }
 
     for (size_t i = 0; i < state->ball_count; ++i) {
+        trace_render(&state->balls[i].trace, BALL_TRACE_PTS, BALL_RADIUS * 2, state->balls[i].color, &screen_center);
         DrawCircleV(Vector2Add(state->balls[i].pos, screen_center), BALL_RADIUS, state->balls[i].color);
     }
 }
