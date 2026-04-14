@@ -11,11 +11,11 @@
 #define WIN_TITLE  "Rings"
 #define TARGET_FPS 60
 
-#define RING_COUNT     30
+#define RING_COUNT     35
 #define RING_WIDTH     3
 #define RING_GAP       3
-#define RING_GAP_ANGLE 120.0f
-#define RING_INIT_RAD  50
+#define RING_GAP_ANGLE 30.0f
+#define RING_INIT_RAD  10
 
 #define RING_SPEED      10.0f
 #define RING_SPEED_MULT 1.02f
@@ -41,60 +41,102 @@ typedef struct {
 typedef struct {
     Vector2 speed;
     Vector2 pos;
+    Color color;
 } Ball;
 
 typedef struct {
     Ring *rings;
     size_t ring_count;
-    Ball *ball;
+    Ball *balls;
+    size_t ball_count;
+    size_t ball_max_count;
     int mult;
     bool end;
 } GameState;
 
-void game_update(GameState *state, float dt)
+float rand_flt(void)
 {
-    Ball *ball = state->ball;
+    return (float)rand() / RAND_MAX;
+}
+
+void ball_update(Ball *ball, float dt)
+{
     ball->pos = Vector2Add(ball->pos, Vector2Scale(ball->speed, dt));
     ball->speed.y += dt * GLOBAL_G;
+}
+
+void ball_create(Ball *ball) {
+    static Color colors[] = {
+        YELLOW,  GOLD,   ORANGE, PINK,
+        RED,     MAROON, GREEN,  LIME,
+        SKYBLUE, BLUE,   VIOLET, BEIGE
+    };
+
+    ball->pos = (Vector2) {0.0f, 0.0f};
+    ball->speed = (Vector2) {
+        (rand_flt() * 2.0f - 1.0f) * 100.0f,
+        (rand_flt() * 2.0f - 1.0f) * 100.0f
+    };
+    ball->color = colors[rand() % ARR_LEN(colors)];
+}
+
+bool ball_collide(const Ball *ball, const Ring *ring) {
+    return Vector2Length(ball->pos) > ring->radius - RING_WIDTH;
+}
+
+void game_update(GameState *state, float dt)
+{
+    for (size_t j = 0; j < state->ball_count; ++j) {
+        ball_update(&state->balls[j], dt);
+    }
 
     for (size_t i = 0; i < state->ring_count; ++i) {
         Ring *r = &state->rings[i];
         if (!r->alive)
-            continue;
-        
-        if (Vector2Length(ball->pos) > r->radius - RING_WIDTH) {
-            Vector2 new_speed = Vector2Add(
-                Vector2Reflect(
-                    ball->speed,
-                    Vector2Normalize(Vector2Scale(ball->pos, -1.0f))
-                ),
-                Vector2Scale(Vector2Normalize(Vector2Scale(
-                    Vector2Rotate(ball->speed, -90.0f * state->mult),r->radius * (RING_SPEED + RING_SPEED_MULT * i))), 0.5f
-                )
-            );
+            continue;        
 
-            Vector2 pos_fixed = Vector2Add(
-                Vector2Scale(Vector2Normalize(ball->pos), r->radius - RING_WIDTH),
-                Vector2Scale(Vector2Normalize(ball->pos), -1 * EPS)
-            );
+        for (size_t j = 0; j < state->ball_count; ++j) {
+            Ball *ball = &state->balls[j];
 
-            float angle = -Vector2Angle(
-                Vector2Normalize(Vector2Rotate((Vector2){-1.0, 0.0}, r->rotation * DEG2RAD)),
-                Vector2Normalize(ball->pos)
-            ) * RAD2DEG + 180.0f;
-            bool ball_inside_gap = angle <= RING_GAP_ANGLE;
+            if (ball_collide(ball, r)) {
+                Vector2 new_speed = Vector2Add(
+                    Vector2Reflect(
+                        ball->speed,
+                        Vector2Normalize(Vector2Scale(ball->pos, -1.0f))
+                    ),
+                    Vector2Scale(Vector2Normalize(Vector2Scale(
+                        Vector2Rotate(ball->speed, -90.0f * state->mult), r->radius * (RING_SPEED + RING_SPEED_MULT * i))), 0.5f
+                    )
+                );
 
-            if (ball_inside_gap) {
-                // printf("angle = %f\n", angle);
-                r->alive = false;
-                state->mult *= -1;
-                if (i == state->ring_count - 1)
-                    state->end = true;
-            } else {
-                ball->speed = new_speed;
-                ball->pos = pos_fixed;
+                Vector2 pos_fixed = Vector2Add(
+                    Vector2Scale(Vector2Normalize(ball->pos), r->radius - RING_WIDTH),
+                    Vector2Scale(Vector2Normalize(ball->pos), -1 * EPS)
+                );
+
+                float angle = -Vector2Angle(
+                    Vector2Normalize(Vector2Rotate((Vector2){-1.0, 0.0}, r->rotation * DEG2RAD)),
+                    Vector2Normalize(ball->pos)
+                ) * RAD2DEG + 180.0f;
+                bool ball_inside_gap = angle <= RING_GAP_ANGLE;
+
+                if (ball_inside_gap) {
+                    r->alive = false;
+                    state->mult *= -1;
+                    if (i == state->ring_count - 1)
+                        state->end = true;
+                    
+                    if (state->ball_count < state->ball_max_count) {
+                        ball_create(&state->balls[state->ball_count]);
+                        ++state->ball_count;
+                    }
+                } else {
+                    ball->speed = new_speed;
+                    ball->pos = pos_fixed;
+                }
             }
         }
+
         r->rotation -= dt * (RING_SPEED + RING_SPEED_MULT * i) * state->mult;
     }
 }
@@ -124,26 +166,20 @@ void game_render(const GameState *state)
         }
     }
 
-    DrawCircleV(Vector2Add(state->ball->pos, screen_center), BALL_RADIUS, GREEN);
+    for (size_t i = 0; i < state->ball_count; ++i) {
+        DrawCircleV(Vector2Add(state->balls[i].pos, screen_center), BALL_RADIUS, state->balls[i].color);
+    }
 }
 
 void generate_rings(Ring *rings, size_t ring_count);
-
-float rand_flt(void)
-{
-    return (float)rand() / RAND_MAX;
-}
 
 void game_restart(GameState *state)
 {
     generate_rings(state->rings, state->ring_count);
     state->end = false;
     state->mult = 1;
-    state->ball->pos = (Vector2){0.0f, 0.0f};
-    state->ball->speed = (Vector2){
-        (rand_flt() * 2.0f - 1.0f) * 100.0f,
-        (rand_flt() * 2.0f - 1.0f) * 100.0f
-    };
+    state->ball_count = 1;
+    ball_create(&state->balls[0]);
 }
 
 void generate_rings(Ring *rings, size_t ring_count)
@@ -168,12 +204,14 @@ int main(void)
     SetConfigFlags(FLAG_MSAA_4X_HINT);
 
     Ring rings[RING_COUNT];
-    Ball ball = { 0 };
+    Ball balls[BALL_MAX_COUNT];
 
     GameState state = {
         .rings = rings,
         .ring_count = ARR_LEN(rings),
-        .ball = &ball
+        .balls = &balls,
+        .ball_count = 1,
+        .ball_max_count = ARR_LEN(balls)
     };
 
     game_restart(&state);
